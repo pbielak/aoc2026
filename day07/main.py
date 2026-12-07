@@ -1,4 +1,5 @@
 """Day 07"""
+import sympy as sym
 
 
 def read_data(path: str) -> list[str]:
@@ -59,7 +60,72 @@ def solve_part_1(data: list[str]) -> tuple[int, int]:
 
 
 def solve_part_2(data: list[str]) -> int:
-    pass
+    # Find all keys
+    keys = set()
+    for line in data:
+        p = line.split(" ")
+        if "is at" in line:
+            keys.add(p[0])
+        if "from" in line:
+            keys.add(p[0])
+            keys.add(p[-1])
+        elif "between" in line:
+            keys.add(p[0])
+            keys.add(p[-1])
+            keys.add(p[-3])
+
+    keys = [
+        k
+        for key in sorted(keys)
+        for k in (f"{key}_x", f"{key}_y")
+    ]
+    k2i = dict(zip(keys, range(len(keys))))
+
+    symbols = sym.symbols(",".join(keys))
+
+    eqs = []
+    for line in data:
+        # Skip lines "<KEY> is at <X,Y>"
+        if "is at" in line:
+            key, pos_raw = line.split(" is at ")
+            x, y = pos_raw.split(",")
+            eqs.extend([
+                sym.Eq(symbols[k2i[f"{key}_x"]], int(x)),
+                sym.Eq(symbols[k2i[f"{key}_y"]], int(y)),
+            ])
+        # Handle "<KEY> is <DX,DY> from <REF_KEY>"
+        elif "from" in line:
+            key, _, offset, _, ref_key = line.split(" ")
+            dx, dy = offset.split(",")
+            eqs.extend([
+                sym.Eq(
+                    symbols[k2i[f"{key}_x"]],
+                    int(dx) + symbols[k2i[f"{ref_key}_x"]],
+                ),
+                sym.Eq(
+                    symbols[k2i[f"{key}_y"]],
+                    int(dy) + symbols[k2i[f"{ref_key}_y"]],
+                ),
+            ])
+        # Handle "<KEY> is between <REF_KEY1> and <REF_KEY2>"
+        elif "between" in line:
+            key, _, _, ref_key1, _, ref_key2 = line.split(" ")
+
+            eqs.extend([
+                sym.Eq(
+                    2 * symbols[k2i[f"{key}_x"]],
+                    symbols[k2i[f"{ref_key1}_x"]] + symbols[k2i[f"{ref_key2}_x"]],
+                ),
+                sym.Eq(
+                    2* symbols[k2i[f"{key}_y"]],
+                    symbols[k2i[f"{ref_key1}_y"]] + symbols[k2i[f"{ref_key2}_y"]],
+                ),
+            ])
+
+    res = sym.solve(eqs, symbols)
+    x = res[symbols[k2i["X_x"]]]
+    y = res[symbols[k2i["X_y"]]]
+    return x, y
 
 
 def tests() -> None:
